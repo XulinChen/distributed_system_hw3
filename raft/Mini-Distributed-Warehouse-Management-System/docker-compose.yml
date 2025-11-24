@@ -1,0 +1,171 @@
+version: "3.8"
+
+services:
+  # 底层服务 - FreshService
+  fresh-service:
+    build: .
+    command: python services/fresh_service.py
+    ports:
+      - "50053:50053"
+    environment:
+      - PYTHONPATH=/app
+    networks:
+      - warehouse-network
+
+  # 底层服务 - ApplianceService
+  appliance-service:
+    build: .
+    command: python services/appliance_service.py
+    ports:
+      - "50054:50054"
+    environment:
+      - PYTHONPATH=/app
+    networks:
+      - warehouse-network
+
+  # 中层服务 - FoodService
+  food-service:
+    build: .
+    command: python services/food_service.py
+    ports:
+      - "50052:50052"
+    environment:
+      - PYTHONPATH=/app
+    depends_on:
+      - fresh-service
+    networks:
+      - warehouse-network
+
+  # 中层服务 - ElectronicsService
+  electronics-service:
+    build: .
+    command: python services/electronics_service.py
+    ports:
+      - "50051:50051"
+    environment:
+      - PYTHONPATH=/app
+    depends_on:
+      - appliance-service
+    networks:
+      - warehouse-network
+
+  # 日志服务 - LoggerService
+  logger-service:
+    build: .
+    command: python logger_service.py
+    ports:
+      - "50055:50055"
+    environment:
+      - PYTHONPATH=/app
+    networks:
+      - warehouse-network
+
+  # 顶层服务 - API Gateway
+  api-gateway:
+    build: .
+    command: python api_gateway.py
+    ports:
+      - "50050:50050"
+    environment:
+      - PYTHONPATH=/app
+    depends_on:
+      - food-service
+      - electronics-service
+      - logger-service
+    networks:
+      - warehouse-network
+
+  raft-node1:
+    build: .
+    command: >
+      python raft_node.py
+      --id 1 --port 6001
+      --peer 2=raft-node2:6002
+      --peer 3=raft-node3:6003
+      --peer 4=raft-node4:6004
+      --peer 5=raft-node5:6005
+    ports:
+      - "6001:6001"
+    environment:
+      - PYTHONPATH=/app
+    depends_on:
+      - api-gateway
+    networks:
+      - warehouse-network
+
+  raft-node2:
+    build: .
+    command: >
+      python raft_node.py
+      --id 2 --port 6002
+      --peer 1=raft-node1:6001
+      --peer 3=raft-node3:6003
+      --peer 4=raft-node4:6004
+      --peer 5=raft-node5:6005
+    ports:
+      - "6002:6002"
+    environment:
+      - PYTHONPATH=/app
+    depends_on:
+      - api-gateway
+    networks:
+      - warehouse-network
+
+  raft-node3:
+    build: .
+    command: >
+      python raft_node.py
+      --id 3 --port 6003
+      --peer 1=raft-node1:6001
+      --peer 2=raft-node2:6002
+      --peer 4=raft-node4:6004
+      --peer 5=raft-node5:6005
+    ports:
+      - "6003:6003"
+    environment:
+      - PYTHONPATH=/app
+    depends_on:
+      - api-gateway
+    networks:
+      - warehouse-network
+
+  raft-node4:
+    build: .
+    command: >
+      python raft_node.py
+      --id 4 --port 6004
+      --peer 1=raft-node1:6001
+      --peer 2=raft-node2:6002
+      --peer 3=raft-node3:6003
+      --peer 5=raft-node5:6005
+    ports:
+      - "6004:6004"
+    environment:
+      - PYTHONPATH=/app
+    depends_on:
+      - api-gateway
+    networks:
+      - warehouse-network
+
+  raft-node5:
+    build: .
+    command: >
+      python raft_node.py
+      --id 5 --port 6005
+      --peer 1=raft-node1:6001
+      --peer 2=raft-node2:6002
+      --peer 3=raft-node3:6003
+      --peer 4=raft-node4:6004
+    ports:
+      - "6005:6005"
+    environment:
+      - PYTHONPATH=/app
+    depends_on:
+      - api-gateway
+    networks:
+      - warehouse-network
+
+
+networks:
+  warehouse-network:
+    driver: bridge

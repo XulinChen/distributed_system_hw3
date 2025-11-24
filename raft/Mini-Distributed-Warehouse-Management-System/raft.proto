@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package raft;
+
+// ================= 公共类型 =================
+
+message Empty {}
+
+message NodeId {
+  int32 id = 1;
+}
+
+// 日志条目 <o, t, k+1>
+message LogEntry {
+  int32 term = 1;
+  int32 index = 2;
+  string operation = 3;      // 我们会放 JSON 字符串，比如下单信息
+}
+
+// ================= RequestVote =================
+
+message RequestVoteRequest {
+  int32 term = 1;           // 候选人的 term
+  int32 candidate_id = 2;   // 候选人 ID
+}
+
+message RequestVoteReply {
+  int32 term = 1;           // 当前节点 term
+  bool vote_granted = 2;    // 是否投票
+  int32 from_id = 3;        // 回复方节点 ID
+}
+
+// ================= AppendEntries（心跳 + 日志复制） =================
+
+message AppendEntriesRequest {
+  int32 term = 1;           // leader 的 term
+  int32 leader_id = 2;      // leader 节点 ID
+  repeated LogEntry log = 3;  // leader 当前整个日志
+  int32 commit_index = 4;   // c：最近已提交的操作索引
+}
+
+message AppendEntriesReply {
+  int32 term = 1;           // 当前节点 term
+  bool success = 2;         // 是否接受
+  int32 from_id = 3;        // 回复方节点 ID
+}
+
+// ================= 客户端请求（HandleClient） =================
+
+message ClientRequest {
+  string operation = 1;       // 操作 o，字符串（我们用 JSON）
+}
+
+message ClientReply {
+  bool success = 1;
+  string message = 2;
+  int32 leader_id = 3;        // 方便客户端重定向
+}
+
+// ================= Raft 服务定义 =================
+
+service RaftService {
+  rpc RequestVote(RequestVoteRequest) returns (RequestVoteReply);
+  rpc AppendEntries(AppendEntriesRequest) returns (AppendEntriesReply);
+  rpc HandleClient(ClientRequest) returns (ClientReply);
+}
